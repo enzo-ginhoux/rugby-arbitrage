@@ -1,5 +1,5 @@
 // Service worker : fonctionnement hors connexion
-const CACHE='avantage-beta-3fabd65131';
+const CACHE='avantage-beta-f433460463';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 const PDFC='avantage-pdfjs-6.2.108'; // lecteur PDF (import des convocations), mis en cache au premier usage
@@ -11,3 +11,10 @@ self.addEventListener('fetch',e=>{
   if(/\/pdf(\.worker)?\.min\.mjs$/.test(new URL(r.url).pathname)){e.respondWith(caches.open(PDFC).then(c=>c.match(r).then(m=>m||fetch(r).then(res=>{if(res.ok)c.put(r,res.clone());return res;}))));return;}
   e.respondWith(caches.match(r).then(m=>m||fetch(r)));
 });
+// Notifications (Firebase Cloud Messaging) : message de la Ligue ou réponse à un signalement
+self.addEventListener('push',e=>{let p={};try{p=e.data?e.data.json():{};}catch(x){try{p={data:{body:e.data.text()}};}catch(y){}}
+  const d=Object.assign({},p.data||{},p.notification||{}),t=d.title||'Avantage';
+  e.waitUntil(Promise.all([self.registration.showNotification(t,{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag||'avantage',renotify:true,data:{url:self.registration.scope}}),
+    self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L.forEach(c=>c.postMessage({t:'avantage-msg'})))]));});
+self.addEventListener('notificationclick',e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||self.registration.scope;
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{const c=L.find(x=>x.url.indexOf(self.registration.scope)===0);if(c)return c.focus();return self.clients.openWindow(url);}));});
