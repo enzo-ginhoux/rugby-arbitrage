@@ -1,5 +1,5 @@
 // Service worker : fonctionnement hors connexion
-const CACHE='avantage-beta-a71a44fda5';
+const CACHE='avantage-beta-bacd55f1ea';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 const PDFC='avantage-pdfjs-6.2.108'; // lecteur PDF (import des convocations), mis en cache au premier usage
@@ -14,7 +14,10 @@ self.addEventListener('fetch',e=>{
 // Notifications (Firebase Cloud Messaging) : message de la Ligue ou réponse à un signalement
 self.addEventListener('push',e=>{let p={};try{p=e.data?e.data.json():{};}catch(x){try{p={data:{body:e.data.text()}};}catch(y){}}
   const d=Object.assign({},p.data||{},p.notification||{}),t=d.title||'Avantage';
-  e.waitUntil(Promise.all([self.registration.showNotification(t,{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag||'avantage',renotify:true,data:{url:self.registration.scope}}),
+  e.waitUntil(Promise.all([self.registration.showNotification(t,{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag||'avantage',renotify:true,data:{lien:d.lien||'',mid:d.mid||''}}),
     self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L.forEach(c=>c.postMessage({t:'avantage-msg'})))]));});
-self.addEventListener('notificationclick',e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||self.registration.scope;
-  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{const c=L.find(x=>x.url.indexOf(self.registration.scope)===0);if(c)return c.focus();return self.clients.openWindow(url);}));});
+// Notification touchée : l'application s'ouvre là où mène le message (un examen, les cas vidéo…), sinon sur l'accueil avec le message
+self.addEventListener('notificationclick',e=>{e.notification.close();const d=e.notification.data||{},l=d.lien||'msg',m=d.mid||'',sc=self.registration.scope;
+  const url=sc+'?ouvrir='+encodeURIComponent(l)+(m?'&m='+encodeURIComponent(m):'');
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{const c=L.find(x=>x.url.indexOf(sc)===0);
+    if(c){c.postMessage({t:'avantage-ouvrir',l:l,m:m});return c.focus().catch(()=>{});}return self.clients.openWindow(url);}));});
