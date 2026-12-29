@@ -1,5 +1,59 @@
 <!DOCTYPE html>
-<html lang="fr" class="sp"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html.sp,html.sp body{background:#0a1222!important}</style><style>
+<html lang="fr" class="sp"><head><meta charset="utf-8"><script>/* Aiguillage : chacun ouvre la version qu'on lui a donnée dans le Pilotage, sans rien réinstaller.
+   Même texte dans la page publique et dans chaque version (« v/1.5.52/ ») : on peut toujours changer, même si une version ne démarre pas. */
+(function(){
+var W=window,D=document,P=location.pathname,m=P.match(/^(.*\/)v\/(\d+\.\d+\.\d+)\/(?:index\.html)?$/),bt=/\/beta\/(?:index\.html)?$/.test(P),
+  base=m?m[1]:P.replace(/(?:beta\/)?(?:index\.html)?$/,''),ici=m?m[2]:'',RE=/^\d+\.\d+\.\d+$/;
+W.AVANTAGE_BETA=bt?1:0;W.AVANTAGE_RX=m?'../../':'.';
+function lit(k,s){try{return (s?sessionStorage:localStorage).getItem(k)||'';}catch(e){return '';}}
+function met(k,v,s){try{var S=s?sessionStorage:localStorage;v?S.setItem(k,v):S.removeItem(k);}catch(e){}}
+function vise(){var v=lit('avantage_version');return RE.test(v)?v:'';}
+function va(v){ // quatre départs en trente secondes : quelque chose cloche, on reste où l'on est
+  var t=Date.now(),h=lit('avantage_sauts',1).split(',').filter(function(x){return x&&t-x<3e4;});
+  if(h.length>3){met('avantage_reste','1',1);return false;}
+  h.push(t);met('avantage_sauts',h.join(','),1);W.AVANTAGE_SAUT=1;
+  try{D.documentElement.style.visibility='hidden';W.stop();}catch(e){}
+  setTimeout(function(){met('avantage_reste','1',1);location.reload();},9000);
+  location.replace(base+(v?'v/'+v+'/':'')+location.search+location.hash);return true;}
+if(!m&&!bt&&/[?&]public=1/.test(location.search)){met('avantage_reste','1',1);try{history.replaceState(null,'',base);}catch(e){}}
+if(!bt&&vise()!==ici&&!lit('avantage_reste',1)&&va(vise()))return;
+
+var touche=0,occ=0,vu=0,cache=0,essais=0;
+function lic(){try{var l=JSON.parse(lit('avantage_lic')||'null');return l&&l.ok&&l.key?l:null;}catch(e){return null;}}
+function num(){try{return APPV;}catch(e){return ici;}}
+function drapeau(v){try{if(W.caches)caches.open('avantage-aiguille').then(function(c){return v?c.put(base+'version',new Response(v)):c.delete(base+'version');}).catch(function(){});}catch(e){}}
+function menage(garde){try{if(W.caches)caches.keys().then(function(l){l.forEach(function(n){if(/^avantage-v-/.test(n)&&n!=='avantage-v-'+garde)caches.delete(n);});}).catch(function(){});}catch(e){}}
+/* La page est rangée sur l'appareil avant d'y aller : elle s'ouvrira même sans réseau. Il faut aussi que le service worker connaisse les versions. */
+function prepare(v){
+  var u=base+'v/'+v+'/';
+  if(!W.caches||!navigator.serviceWorker)return v?fetch(u,{cache:'no-cache'}).then(function(r){return r.ok;}):Promise.resolve(true);
+  return caches.open('avantage-aiguille').then(function(c){return c.match(base+'sw');}).then(function(s){
+    if(!s)throw 'attendre';if(!v)return true;
+    return caches.open('avantage-v-'+v).then(function(c){return c.match(u).then(function(d){return d?true:fetch(u,{cache:'no-cache',credentials:'same-origin'}).then(function(r){return r.ok?c.put(u,r).then(function(){return true;}):false;});});});});}
+function enCours(){
+  try{if(typeof SES!=='undefined'&&SES)return true;}catch(e){}
+  try{if(typeof LXS!=='undefined'&&LXS&&!LXS.sent)return true;}catch(e){}
+  try{if(typeof OS!=='undefined'&&OS)return true;}catch(e){}
+  try{if(typeof OE!=='undefined'&&OE)return true;}catch(e){}
+  var a=D.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||!!D.querySelector('.ask-veil,.tuto,[role=dialog],[role=alertdialog]');}
+/* Rien de commencé et personne n'a touché l'écran : on change tout de suite. Sinon, ce sera à la prochaine ouverture. */
+function essaie(){if(bt||vise()===ici||touche||enCours()||lit('avantage_reste',1))return;
+  try{var v=D.createElement('div');v.setAttribute('style','position:fixed;inset:0;z-index:99999;background:#143642;color:#fff;display:grid;place-items:center;font:600 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;opacity:0;transition:opacity .25s');v.textContent='Mise à jour…';D.body.appendChild(v);setTimeout(function(){v.style.opacity=1;},20);setTimeout(function(){va(vise());},420);}catch(e){va(vise());}}
+function recoit(v){
+  if(v===ici){if(vise()!==ici)met('avantage_version',v);drapeau(v);menage(v);return;}
+  prepare(v).then(function(ok){if(!ok)return;met('avantage_version',v);drapeau(v);essaie();},function(e){if(e==='attendre'&&essais++<25)setTimeout(function(){recoit(v);},2500);});}
+function demande(){
+  var l=lic(),u=W.GATE_URL;if(!l||!u||occ||navigator.onLine===false)return;occ=1;
+  fetch(u+(u.indexOf('?')<0?'?':'&')+'action=ver&key='+encodeURIComponent(l.key)+'&dev='+encodeURIComponent(lit('avantage_dev'))+'&v='+num()+(bt?'&b=1':''),{redirect:'follow',cache:'no-store'}).then(function(r){return r.json();}).then(function(r){
+    occ=0;vu=Date.now();if(!bt&&r&&r.ok&&typeof r.vr==='string'&&(!r.vr||RE.test(r.vr)))recoit(r.vr);}).catch(function(){occ=0;});}
+['pointerdown','keydown'].forEach(function(n){addEventListener(n,function(){touche=1;},{capture:true,passive:true});});
+addEventListener('load',function(){setTimeout(demande,400);var n=setInterval(function(){if(vu)clearInterval(n);else demande();},8000);});
+addEventListener('online',function(){if(Date.now()-vu>6e4)demande();});
+D.addEventListener('visibilitychange',function(){
+  if(D.hidden){cache=Date.now();return;}
+  if(bt||!cache)return;var d=Date.now()-cache;if(d>3e4&&!enCours()){touche=0;if(vise()!==ici){essaie();return;}}
+  if(Date.now()-vu>3e5)demande();});
+})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html.sp,html.sp body{background:#0a1222!important}</style><style>
 #splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(120% 80% at 50% 38%,#1d3566 0%,#13203d 45%,#0a1222 100%);animation:spOut .5s cubic-bezier(.4,0,.2,1) 1.75s forwards}
 .sp-glow{position:absolute;left:50%;top:42%;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:radial-gradient(circle,rgba(46,110,255,.38) 0%,rgba(46,110,255,0) 62%);opacity:0;animation:spGlow 1.6s ease-out .1s forwards}
 .sp-in{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-5vh}
