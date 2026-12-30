@@ -1,5 +1,5 @@
 // Service worker de la bêta : fonctionnement hors connexion et notifications
-const CACHE='avantage-beta-1695dd03e1';
+const CACHE='avantage-beta-a0ef4a09a2';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const BASE=new URL('./',self.location).pathname,PDFC='avantage-pdfjs-6.2.108'; // lecteur PDF et carte du Pilotage, mis en cache au premier usage
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'no-cache'})))).then(()=>self.skipWaiting()));});
